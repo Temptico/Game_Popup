@@ -49,5 +49,11 @@ api_version = "2026-07"
   compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
   uri = "/webhooks/compliance"
 
+# Shopify requires storefront apps to declare the external servers their code uses on the
+# online store. Kodra Play uses none: its scripts and styles come from the theme app
+# extension (served by Shopify) and its requests go to the app proxy on the store's own domain.
+[network_access]
+allowed_sources = []
+
 [pos]
 embedded = false

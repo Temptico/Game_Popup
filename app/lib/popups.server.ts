@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Popup } from "@prisma/client";
 import { billingEnabled } from "./billing.server";
 import db from "../db.server";
@@ -152,6 +153,12 @@ export function settingsToRow(s: PopupSettings, tz = "UTC") {
  * Works from any authenticated context (admin requests, webhooks, app proxy),
  * unlike `billing.check` which is only available on admin requests.
  */
+// SHA-256 of the app owner's own store domains (kept as hashes: this repository is public).
+const OWN_SHOPS = new Set([
+  "fd40e49517966b48af5a3ccf60e540fb260a6b7b857b10a4830ade27e71943ab", // Temptico
+  "5ba343fba25162bdcbc661e11565a8377247ebdf30142cf6427c1cb374f4f81c", // Baeba
+]);
+
 export async function getInstallation(admin: AdminApi) {
   if (!billingEnabled()) {
     const res = await admin.graphql(`#graphql
@@ -166,10 +173,15 @@ export async function getInstallation(admin: AdminApi) {
         id
         activeSubscriptions { name status }
       }
+      shop { myshopifyDomain }
     }`,
   );
   const json = await res.json();
   const inst = json.data.currentAppInstallation;
+  // The app owner's own stores use every feature without a subscription.
+  if (OWN_SHOPS.has(createHash("sha256").update(String(json.data.shop?.myshopifyDomain ?? "")).digest("hex"))) {
+    return { id: inst.id as string, plan: "scale" as PlanName };
+  }
   const active = (inst.activeSubscriptions as { name: string; status: string }[])
     .filter((s) => s.status === "ACTIVE")
     .map((s) => planFromSubscriptionName(s.name))

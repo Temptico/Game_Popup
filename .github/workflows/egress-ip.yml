@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       instance:
-        description: "Store copy name (e.g. temptico). Leave empty for the public app."
+        description: "Store copy name (e.g. mystore). Leave empty for the public app."
         required: false
         type: string
       action:

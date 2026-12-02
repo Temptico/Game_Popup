@@ -1,0 +1,57 @@
+name: Destroy instance
+
+# Permanently deletes a retired store copy's Fly app: machine, SQLite volume
+# and IP addresses (static outbound IP included). Cannot be undone.
+# Guards: the name must be typed twice and must already be removed from
+# instances.txt, so a live instance cannot be destroyed by mistake.
+on:
+  workflow_dispatch:
+    inputs:
+      instance:
+        description: "Retired store copy name (e.g. temptico)"
+        required: true
+        type: string
+      confirm:
+        description: "Type the same name again to confirm"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      NAME: ${{ inputs.instance }}
+      APP: enigmaplay-${{ inputs.instance }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Guards
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          [[ "$NAME" =~ ^[a-z0-9]{2,20}$ ]] || { echo "::error::Invalid instance name"; exit 1; }
+          [ "$NAME" = "$CONFIRM" ] || { echo "::error::Confirmation does not match"; exit 1; }
+          if grep -qx "$NAME" instances.txt 2>/dev/null; then
+            echo "::error::'$NAME' is still in instances.txt. Remove it first."; exit 1
+          fi
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Destroy Fly app
+        run: |
+          if ! flyctl status --app "$APP" >/dev/null 2>&1; then
+            echo "Fly app does not exist (already destroyed)."; exit 0
+          fi
+          echo "Before:"
+          flyctl volumes list --app "$APP" 2>&1 | sed "s/$APP/<app>/g"
+          flyctl ips list --app "$APP" 2>&1 | sed "s/$APP/<app>/g"
+          flyctl apps destroy "$APP" --yes
+          sleep 5
+          if flyctl status --app "$APP" >/dev/null 2>&1; then
+            echo "::error::App still exists"; exit 1
+          fi
+          echo "Fly app destroyed (machine, volume and IP addresses released)."

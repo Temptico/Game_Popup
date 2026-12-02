@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       instance:
-        description: "Instance name (see instances.txt), e.g. temptico"
+        description: "Instance name (see instances.txt), e.g. mystore"
         required: true
         type: string
 
